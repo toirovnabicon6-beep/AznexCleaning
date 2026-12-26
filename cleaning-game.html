@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AZNEX CLEANING</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d12;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#top{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.panel{background:#07111bd9;border:1px solid #5de0c188;border-radius:12px;padding:9px 12px;box-shadow:0 5px 22px #0008}
+.brand{font-weight:900;letter-spacing:2px;color:#68f0ce}.small{font-size:11px;color:#9db5c3;margin-top:4px}
+#progress{position:fixed;top:70px;left:50%;transform:translateX(-50%);width:min(260px,65vw);pointer-events:none}
+#bar{height:7px;background:#263640;border-radius:8px;overflow:hidden;margin-top:6px}#fill{height:100%;width:0;background:linear-gradient(90deg,#21b995,#9bffd9);transition:width .2s}
+#hint{position:fixed;top:115px;left:50%;transform:translateX(-50%);font-size:12px;color:#d8e8ed;background:#07111bbd;padding:7px 12px;border-radius:20px;pointer-events:none;white-space:nowrap}
+#cross{position:fixed;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);pointer-events:none}
+#cross:before,#cross:after{content:"";position:absolute;background:#d9fff5;box-shadow:0 0 5px #46ffd0}
+#cross:before{width:12px;height:2px;top:5px}#cross:after{height:12px;width:2px;left:5px}
+#controls{position:fixed;inset:auto 0 18px;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+#move{width:118px;height:118px;border-radius:50%;background:#0b1c28aa;border:1px solid #8bead477;position:relative;pointer-events:auto}
+#stick{position:absolute;width:48px;height:48px;border-radius:50%;background:#63e8c5aa;border:1px solid #c2fff0;left:34px;top:34px}
+#actions{display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:auto}
+button{border:1px solid #75f1d1;background:#08241fdd;color:#eafff9;border-radius:15px;padding:14px 18px;font-weight:800;letter-spacing:1px}
+#clean{width:90px;height:90px;border-radius:50%;background:linear-gradient(145deg,#16a887,#075b4c);font-size:13px;box-shadow:0 0 24px #16d6aa55}
+#looknote{position:fixed;bottom:150px;right:18px;color:#b7d1d8;font-size:10px;pointer-events:none;text-align:right}
+#toast{position:fixed;left:50%;bottom:145px;transform:translateX(-50%);background:#06251f;border:1px solid #57e6c1;padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+#start{position:fixed;inset:0;background:linear-gradient(145deg,#07121c,#102b32);display:grid;place-items:center;z-index:5}
+#card{width:min(90vw,420px);padding:28px;border:1px solid #4ce1bb66;border-radius:22px;background:#07131bea;text-align:center;box-shadow:0 20px 80px #0009}
+#card h1{font-size:28px;letter-spacing:3px;margin:0;color:#72f3d1}#card p{color:#b5cbd0;line-height:1.5;font-size:14px}#play{width:100%;padding:16px;font-size:15px;margin-top:10px}
+@media(min-width:800px){#controls{padding:0 30px 22px}#move{opacity:.45}#looknote{display:none}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="top"><div class="panel"><div class="brand">AZNEX CLEANING</div><div class="small">STORE CLEANUP SIMULATOR</div></div><div class="panel" style="text-align:right"><b id="score">0</b> XP<div class="small">ОЧКИ</div></div></div>
+<div id="progress" class="panel"><div style="display:flex;justify-content:space-between;font-size:11px"><b>ЧИСТОТА МАГАЗИНА</b><span id="percent">0%</span></div><div id="bar"><div id="fill"></div></div></div>
+<div id="hint">Найди грязь и подойди к ней</div><div id="cross"></div>
+<div id="controls"><div id="move"><div id="stick"></div></div><div id="actions"><button id="clean">МОЙКА<br>🧹</button></div></div>
+<div id="looknote">Проводи пальцем справа,<br>чтобы осмотреться</div><div id="toast">Чисто! +10 XP</div>
+<div id="start"><div id="card"><h1>AZNEX CLEANING</h1><p>Твоя смена начинается! Очисти большой магазин от пятен и мусора. Осматривайся, передвигайся и используй швабру.</p><p>Телефон: левый джойстик — движение, правая часть экрана — камера, кнопка — уборка.</p><button id="play">НАЧАТЬ УБОРКУ</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c0);scene.fog=new THREE.Fog(0x9bb7c0,28,85);
+const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,150);camera.position.set(0,1.7,9);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe7f8ff,0x53616a,2.0));
+const sun=new THREE.DirectionalLight(0xfff3d9,2.2);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const floorMat=mat(0x78858a,.9),wallMat=mat(0xc4cdd0),dark=mat(0x26353a),metal=mat(0x65777c,.35,.65);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(54,44),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(54,54,0x9caeb0,0x89999c);grid.position.y=.012;grid.material.opacity=.18;grid.material.transparent=true;scene.add(grid);
+function box(x,y,z,w,h,d,material,shadow=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
+box(0,3,-22,54,6,.5,wallMat);box(-27,3,0,.5,6,44,wallMat);box(27,3,0,.5,6,44,wallMat);box(0,3,22,54,6,.5,wallMat);
+const ceiling=box(0,6.2,0,54,.3,44,mat(0xdce5e5));ceiling.castShadow=false;
+for(let x=-20;x<=20;x+=10){const lamp=box(x,5.95,0,4,.08,.35,mat(0xf4ffe9,.3));const glow=new THREE.PointLight(0xfff2d5,24,15);glow.position.set(x,5.3,0);scene.add(glow)}
+// Long stocked supermarket shelves
+for(const z of [-13,-5,3,11]){
+ for(const x of [-15,-5,5,15]){
+  box(x,1.45,z,5.2,2.9,1.15,dark);
+  for(const y of [.55,1.35,2.15]){
+   box(x,y,z+.63,5.05,.09,1.25,metal);
+   for(let i=0;i<7;i++){
+    const colors=[0xd66a46,0x4b9c82,0xd5b45d,0x6389c2,0xb47ab4,0xe1e2d8];
+    const p=box(x-2.2+i*.7,y+.35,z+.55,.42,.62,.48,mat(colors[(i+Math.floor(y*3))%colors.length],.55));
+    p.rotation.y=(i%2)*.08;
+    box(p.position.x,p.position.y+.03,p.position.z+.25,.23,.08,.025,mat(0xf4e9ce));
+   }
+  }
+ }
+}
+// Checkout counters and entrance
+for(let x of [-20,20]){box(x,1,-18,5,2,2,mat(0x394b50));box(x,2.05,-18,5.2,.12,2.2,mat(0x263b40,.25,.25))}
+const door=box(0,2.4,21.7,5,4.8,.18,mat(0x42636b,.25,.25));door.material.transparent=true;door.material.opacity=.45;
+// Visible mop attached to camera
+const tool=new THREE.Group();camera.add(tool);tool.position.set(.48,-.48,-.9);
+const handle=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,1.25,10),mat(0x9daeb3,.35,.65));handle.position.set(0,.12,0);handle.rotation.z=-.25;tool.add(handle);
+const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.22,10),mat(0x1eaa88));grip.position.set(.05,.57,0);grip.rotation.z=-.25;tool.add(grip);
+const head=new THREE.Mesh(new THREE.BoxGeometry(.48,.09,.19),mat(0x1b9c83));head.position.set(-.15,-.52,-.05);head.rotation.z=-.15;tool.add(head);
+const fringe=new THREE.Mesh(new THREE.BoxGeometry(.5,.13,.21),mat(0xdce5e4));fringe.position.set(-.15,-.62,-.05);tool.add(fringe);
+// Hand
+const hand=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),mat(0xb98262));hand.position.set(.12,-.35,.03);tool.add(hand);
+const dirtMat= new THREE.MeshStandardMaterial({color:0x30251d,roughness:1,transparent:true,opacity:.88});
+const stains=[];
+for(let i=0;i<26;i++){
+ let x=(Math.random()-.5)*46,z=(Math.random()-.5)*35;
+ if(Math.abs(x%10)<3&&Math.abs(z%8)<1.5)z+=2.2;
+ const g=new THREE.Group();g.position.set(x,.035,z);g.rotation.y=Math.random()*Math.PI;
+ const radius=.22+Math.random()*.35;
+ const blob=new THREE.Mesh(new THREE.CircleGeometry(radius,18),dirtMat.clone());blob.rotation.x=-Math.PI/2;blob.scale.set(1.4,.7,1);g.add(blob);
+ for(let k=0;k<4;k++){const dot=new THREE.Mesh(new THREE.CircleGeometry(radius*.22,10),blob.material);dot.rotation.x=-Math.PI/2;dot.position.set((Math.random()-.5)*radius*1.7,.002,(Math.random()-.5)*radius*1.5);g.add(dot)}
+ scene.add(g);stains.push(g);
+}
+let score=0,cleaned=0,yaw=0,pitch=0,move={x:0,y:0},look=false,lastX=0,lastY=0,cleaning=false,started=false;
+const scoreEl=document.querySelector('#score'),percent=document.querySelector('#percent'),fill=document.querySelector('#fill'),hint=document.querySelector('#hint'),toast=document.querySelector('#toast');
+function updateHUD(){let p=Math.round(cleaned/stains.length*100);scoreEl.textContent=score;percent.textContent=p+'%';fill.style.width=p+'%';hint.textContent=cleaned===stains.length?'МАГАЗИН СИЯЕТ! СМЕНА ЗАВЕРШЕНА':'Осталось пятен: '+(stains.length-cleaned)}
+function clean(){
+ if(!started)return;
+ const dir=new THREE.Vector3(0,0,-1).applyEuler(camera.rotation);
+ let target=null,best=999;
+ for(const s of stains){if(!s.visible)continue;const v=s.position.clone().sub(camera.position);const dist=v.length();const dot=dir.dot(v.normalize());if(dist<3.4&&dot>.45&&dist<best){best=dist;target=s}}
+ if(target){target.visible=false;cleaned++;score+=10;updateHUD();toast.style.opacity=1;toast.textContent='ЧИСТО! +10 XP';setTimeout(()=>toast.style.opacity=0,750)}
+ else{toast.style.opacity=1;toast.textContent='Подойди ближе к пятну';setTimeout(()=>toast.style.opacity=0,650)}
+}
+document.querySelector('#clean').addEventListener('pointerdown',e=>{e.preventDefault();cleaning=true;clean();tool.rotation.x=-.38;setTimeout(()=>tool.rotation.x=0,180)});
+const movePad=document.querySelector('#move'),stick=document.querySelector('#stick');let padId=null;
+movePad.addEventListener('pointerdown',e=>{padId=e.pointerId;movePad.setPointerCapture(padId);movePadMove(e)});
+movePad.addEventListener('pointermove',e=>{if(e.pointerId===padId)movePadMove(e)});
+function movePadMove(e){const r=movePad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const l=Math.hypot(dx,dy),max=38;if(l>max){dx=dx/l*max;dy=dy/l*max}stick.style.transform=`translate(${dx}px,${dy}px)`;move.x=dx/max;move.y=dy/max}
+function releasePad(e){if(e.pointerId===padId){padId=null;move={x:0,y:0};stick.style.transform='translate(0,0)'}}
+movePad.addEventListener('pointerup',releasePad);movePad.addEventListener('pointercancel',releasePad);
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.36){look=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!look)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004;pitch-=dy*.003;pitch=Math.max(-1.15,Math.min(1.15,pitch));});
+renderer.domElement.addEventListener('pointerup',()=>look=false);renderer.domElement.addEventListener('pointercancel',()=>look=false);
+let keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space')clean()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelector('#play').onclick=()=>{started=true;document.querySelector('#start').style.display='none';if(innerWidth>800)renderer.domElement.requestPointerLock?.()};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+ if(started){const forward=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)-move.y;const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+move.x;
+ const v=new THREE.Vector3(side,0,forward);if(v.length()>1)v.normalize();v.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);camera.position.x+=v.x*5.5*dt;camera.position.z+=v.z*5.5*dt;camera.position.x=Math.max(-25,Math.min(25,camera.position.x));camera.position.z=Math.max(-20,Math.min(20,camera.position.z));
+ camera.position.y=1.7+Math.sin(performance.now()*.008)*.025;
+ tool.position.y=-.48+Math.sin(performance.now()*.009)*.012;
+ }
+ renderer.render(scene,camera)}
+updateHUD();animate();
+</script>
+</body></html>
